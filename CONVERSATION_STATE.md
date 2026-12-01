@@ -8,7 +8,7 @@
 * **Vector/Cache Layer:** Valkey Bundle on Port 6380 (UI Admin Tool on Port 8080) with `blueprint_preferences_idx` HNSW index
 * **MCP Server Integration:** Standalone modern v2 process (`mcp_server/server.py`) communicating over stdio channels, watching `~/blueprint_ingest`
 * **Agentic Layer:** LangGraph & LangChain Core (`app/agents/`) with OpenAI `gpt-4o` & `text-embedding-3-small` (loaded via `.env`)
-* **Frontend Layer (Next):** Vite + React + Tailwind CSS (`frontend/`)
+* **Frontend Layer (In Progress):** Vite + React + TypeScript (`react-ts`) + Tailwind CSS v4 + Lucide Icons (`frontend/` on Port 5173)
 * **IDE:** Cursor (Configured with `pyrightconfig.json`, `__init__.py` package markers, and zero Basedpyright errors)
 
 ## 🌿 Git State
@@ -26,83 +26,18 @@
   * `app/agents/nodes.py`: Built `parsing_router_node` (injects live date + Valkey preferences to pad leisure buffers, handles `DISCOVERY_FAQ` vs. `GENERATE_CHECKLIST`), `conflict_auditor_node` (interval-overlap check across all items), and `persistence_node` (multi-tenant `uuid4()` writes to Neo4j and Valkey).
   * `app/agents/graph.py`: Compiled LangGraph state machine with conditional `route_after_audit` branching.
   * `app/main.py`: Exposed all 4 consumer API endpoints (`POST /chat`, `GET /workspace/{workspace_id}/plan`, `PATCH /checklist/{event_id}`, `POST /workspace/{workspace_id}/sync-files`) with CORS middleware enabled and `TextContent` list indexing verified (`indigo_sxr_ticket.txt` -> `COMPLETED` + `₹15,200`).
+* **Phase 5 - Part 1 (Complete):** Scaffolded `frontend/` with React + TypeScript + Tailwind CSS v4 (`@tailwindcss/vite`) and created:
+  * `frontend/src/types/blueprint.ts`: TypeScript interfaces mirroring FastAPI responses.
+  * `frontend/src/services/blueprintService.ts`: Typed HTTP service layer calling FastAPI on Port 8000.
+  * `frontend/src/components/Navbar.tsx`: Top glass navigation bar with workspace switcher, live health dots (Neo4j/Valkey/MCP), and drawer trigger.
+  * `frontend/src/components/OnboardingHero.tsx`: Zero-state Perplexity-style prompt hero with interactive Discovery FAQ cards.
 
 ## 🎯 Next Immediate Step
-* **Phase 5 (React 3-Panel Dashboard UI):** Initialize the Vite + React + Tailwind frontend inside `frontend/`, connect it to FastAPI (Port 8000), and build the 3-panel workspace (Chat & Discovery FAQs + Live Neo4j Checklist/Timeline & INR Budget Bar + Valkey Preferences & MCP File Sync).
-
-
-================================================================================
-📘 BLUEPRINT UI & UX SPECIFICATION (EDITORIAL CANVAS + FLOATING COMMAND DOCK)
-================================================================================
-
-1. VISUAL THEME & AESTHETIC
-   - Style: Warm Alabaster & Deep Indigo Editorial Canvas (Linear / Airbnb / Mindtrip inspired).
-   - Background: Soft warm slate-white (#F8FAFC) with crisp white cards (#FFFFFF), subtle borders (#E2E8F0), and frosted glass overlays (backdrop-blur-md).
-   - Accent Colors:
-     * Deep Indigo (#4F46E5) -> Primary actions, active tabs, main event timeline blocks.
-     * Emerald (#10B981) -> Confirmed bookings, live system health dots, MCP auto-verified items.
-     * Amber (#F59E0B) -> Pending bookings, prep/commute buffer windows, unbooked daily alerts.
-     * Rose (#EF4444) -> Schedule/buffer overlap warnings.
-
---------------------------------------------------------------------------------
-2. COMPONENT BREAKDOWN (EVERY COMPONENT & ITS EXACT JOB)
---------------------------------------------------------------------------------
-
-[Component A] Top Glass Navigation Bar (<Navbar />)
-   - Left: BluePrint Logo + Workspace Switcher Dropdown (e.g., "Kashmir Trip 2026") + "+ New Plan" button.
-   - Center-Right: Simulated Live Clock / Time-Aware Mode indicator (compares current time against event timestamps to lock past items).
-   - Right:
-     * Live System Health Pills with pulsing green dots: Neo4j (7687), Valkey (6380), MCP (stdio).
-     * "MCP Sync & Memory" Button (shows badge count of local files in ~/blueprint_ingest and opens the Slide-Over Drawer).
-
-[Component B] Zero-State Onboarding Hero (<OnboardingHero />)
-   - Appears whenever a user clicks "+ New Plan" or opens an empty workspace with 0 events.
-   - Step 1 (Initial Goal Input): Centered Perplexity-style hero card where the user types their initial goal in plain English (e.g., "Plan a 4-day trip to Kashmir").
-   - Step 2 (Discovery FAQs): Calls POST /chat. When intent == "DISCOVERY_FAQ", expands smoothly to display 3–4 crisp FAQ cards (e.g., Departure city? Dates? Travelers? Food/pacing rules?) alongside a free-form English reply box.
-   - Step 3 (Transition): Submitting the FAQ answers triggers intent == "GENERATE_CHECKLIST", saves items to Neo4j + preferences to Valkey, and transitions directly into the Itinerary Canvas.
-
-[Component C] Trip Header & INR Expenditure Card (<BudgetHeader />)
-   - Left: Workspace Title, Date Range summary, and View/Day Filter Pills:
-     * [ All Days ] | [ Day 1 • Date ] | [ Day 2 • Date ] ... | [ Neo4j Dependency Map ]
-   - Right: Live INR (₹) Expenditure Card powered by GET /workspace/{workspace_id}/plan:
-     * Displays Actual Spent (₹) vs. Estimated Total (₹) and Remaining Estimated (₹).
-     * Animated horizontal progress bar + Completion Counter (e.g., "3/4 Completed").
-     * Rule: Multi-day stays are counted ONCE in the total budget (never double-counted across days).
-
-[Component D] Pinned Daily Stay & Travel Status Banner (<DailyStatusBanner />)
-   - Rendered at the very top of every day's schedule (Day 1, Day 2, Day 3, Day 4...):
-     * Evaluates multi-day stays (start_time <= current_day <= end_time) and same-day flights/transit.
-     * State 1 — Booked (status == "COMPLETED"): Displays a calm green confirmation banner ("Stay Covered: Srinagar Houseboat • Night X of Y • Confirmed").
-     * State 2 — Unbooked (status == "PENDING"): Displays a prominent amber warning banner ("Action Needed: Today you are in Srinagar, but your stay is NOT booked yet!" or "Flight today is NOT booked yet!") with a one-click [Book Now] button and [Log Paid] trigger.
-
-[Component E] Chronological Timeline & Checklist Card (<TimelineCard />)
-   - Displays all items for the day sorted strictly by start_time—including flights, hotels, cabs, meals, and work/personal meetings (e.g., morning client call).
-   - Two-Tone Visual Buffer Bar:
-     * Shaded Amber/Indigo segment: Prep, commute & airport check-in window (buffer_start_time -> start_time), including extra +60m leisure padding if Valkey holds "hates rushed mornings".
-     * Solid Indigo segment: Main event window (start_time -> end_time).
-   - Past-Time Read-Only Lockout Rule:
-     * Any event whose end_time is earlier than the current clock time automatically locks into a non-editable Read-Only Archived state ("Past Event • Read-Only" badge, disabled checkbox, disabled cost editor).
-   - Interactive Controls (For Active/Future Items):
-     * Checkbox + Inline INR Cost Logger -> calls PATCH /checklist/{event_id} with status & actual_cost.
-     * Direct Booking Link Button -> opens pre-filled booking_url (MakeMyTrip, Booking.com, Uber) in a new tab.
-     * MCP Verification Badge -> shows "Verified via <filename> (MCP)" if auto-completed by local receipt sync.
-
-[Component F] Neo4j Dependency Map View (<DependencyGraphView />)
-   - Toggled via the [ Neo4j Dependency Map ] pill in the header.
-   - Visualizes all workspace TimelineEvent nodes as connected cards with directional dependency arrows (Flight -> Stay -> Local Cab -> Return Flight), displaying node IDs, buffer windows, and INR costs.
-
-[Component G] Floating AI Command Dock (<FloatingCommandDock />)
-   - Anchored at the bottom-center of the Itinerary Canvas (Spotlight / Arc style).
-   - Allows follow-up prompts at any time (e.g., "Add a Gulmarg Gondola ride on Day 2" or "Book a meeting at 8 AM").
-   - Expands upward on interaction to show:
-     * Collapsible "Agent Reasoning Trace" (Valkey rules checked -> Neo4j range audited -> Saved).
-     * Rose Conflict Alert Banner if Neo4j blocks an overlapping buffer/event window.
-
-[Component H] Slide-Over MCP & Valkey Memory Drawer (<MemoryMcpDrawer />)
-   - Opens from the top-right "MCP Sync & Memory" pill without cluttering the main canvas.
-   - Section 1 (MCP Local File Inbox — ~/blueprint_ingest):
-     * Lists detected files and provides a one-click "Sync Local Receipts" button (POST /workspace/{workspace_id}/sync-files) that auto-checks matching PENDING items and updates actual INR spent.
-   - Section 2 (Valkey Semantic Preferences):
-     * Displays active human rules retrieved from Valkey Search (e.g., "I hate rushed mornings" -> +60m leisure buffer active).
-
-================================================================================
+* **Phase 5 - Part 2 (Remaining UI Components & `App.tsx`):** Build one file at a time with full explanations:
+  1. `BudgetHeader.tsx` (Day tabs + live INR expenditure card)
+  2. `DailyStatusBanner.tsx` (Pinned daily hotel/flight confirmation & warning banners)
+  3. `TimelineCard.tsx` (Chronological cards, two-tone buffer bars, real-clock past-event read-only lockout, inline INR cost logger)
+  4. `DependencyGraphView.tsx` (Neo4j node dependency map)
+  5. `FloatingCommandDock.tsx` (Bottom Spotlight-style AI chat & conflict alert dock)
+  6. `MemoryMcpDrawer.tsx` (Slide-over drawer for MCP receipt sync & Valkey preferences)
+  7. `App.tsx` (Main state coordinator wiring all components to `blueprintService`)
