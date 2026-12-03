@@ -3,7 +3,7 @@ import type {
     ChecklistItem,
     McpSyncResponse,
     WorkspacePlanResponse,
-  } from '../types/blueprint';
+  } from '../types/blueprint.ts';
   
   const API_BASE_URL = 'http://localhost:8000';
   

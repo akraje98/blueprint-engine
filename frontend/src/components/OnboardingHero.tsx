@@ -3,6 +3,7 @@ import { Sparkles, ArrowRight, HelpCircle, Loader2 } from 'lucide-react';
 
 interface OnboardingHeroProps {
   workspaceId: string;
+  workspaceLabel?: string;
   onSubmitPrompt: (message: string) => Promise<void>;
   isLoading: boolean;
   assistantReply?: string;
@@ -15,6 +16,7 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({
   isLoading,
   assistantReply,
   discoveryQuestions,
+  workspaceLabel,
 }) => {
   const [input, setInput] = useState('');
 
@@ -37,7 +39,7 @@ export const OnboardingHero: React.FC<OnboardingHeroProps> = ({
       <div className="w-full rounded-3xl border border-slate-200/80 bg-white p-8 shadow-sm">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>Workspace: {workspaceId}</span>
+          <span>Workspace: {workspaceLabel || workspaceId}</span>
         </div>
 
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">

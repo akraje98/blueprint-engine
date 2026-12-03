@@ -25,6 +25,10 @@ class ExtractedPayload(BaseModel):
                     "Use 'GENERATE_CHECKLIST' when enough details exist to create checklist items/events. "
                     "Use 'SEARCH_PREFERENCE' if only stating preferences."
     )
+    workspace_title: str = Field(
+        "",
+        description="Short, crisp title in format '<Event/Trip> - <City> - <Event Start Date>' using the date the event starts (e.g., 'Wedding - Hyderabad - Jan 2' or 'Trip - Kashmir - Dec 20'). If no event date is given yet, use today's short date."
+    )
     assistant_reply: str = Field(..., description="Friendly, concise response to show the user in the chat box")
     discovery_questions: List[str] = Field(
         default_factory=list, 
@@ -88,6 +92,7 @@ class BlueprintNodes:
             "current_intent": response.intent,
             "assistant_reply": response.assistant_reply,
             "discovery_questions": response.discovery_questions,
+            "workspace_title": response.workspace_title,
             "extracted_events": formatted_events,
             "extracted_preferences": [] if not response.preference_content else [response.preference_content]
         }

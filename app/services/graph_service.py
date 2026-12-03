@@ -170,5 +170,42 @@ class GraphService:
                 return GraphService._deserialize_properties(record["updated_node"])
             return None
 
+    @staticmethod
+    async def upsert_workspace_meta(workspace_id: str, label: str) -> None:
+        """Persists a WorkspaceMeta node in Neo4j so workspace labels survive refreshes & tab switches."""
+        driver = graph_db.get_driver()
+        query = cast(LiteralString, """
+        MERGE (w:WorkspaceMeta {workspace_id: $workspace_id})
+        SET w.label = CASE WHEN $label <> '' THEN $label ELSE COALESCE(w.label, $workspace_id) END,
+            w.updated_at = timestamp()
+        """)
+        async with driver.session() as session:
+            await session.run(query, workspace_id=workspace_id, label=label)
+
+    @staticmethod
+    async def list_all_workspaces() -> list[Dict[str, str]]:
+        """Returns all saved workspaces (from WorkspaceMeta and existing TimelineEvent nodes)."""
+        driver = graph_db.get_driver()
+        query = cast(LiteralString, """
+        OPTIONAL MATCH (w:WorkspaceMeta)
+        WITH collect({id: w.workspace_id, label: w.label}) AS meta_list
+        OPTIONAL MATCH (e:TimelineEvent)
+        WITH meta_list, collect(DISTINCT e.workspace_id) AS event_ws_ids
+        RETURN meta_list, event_ws_ids
+        """)
+        async with driver.session() as session:
+            result = await session.run(query)
+            record = await result.single()
+            if not record:
+                return []
+            by_id: Dict[str, str] = {}
+            for m in record["meta_list"]:
+                if m.get("id"):
+                    by_id[m["id"]] = m.get("label") or m["id"]
+            for ws_id in record["event_ws_ids"]:
+                if ws_id and ws_id not in by_id:
+                    by_id[ws_id] = ws_id.replace("_", " ").title()
+            return [{"id": k, "label": v} for k, v in by_id.items()]
+
 
 

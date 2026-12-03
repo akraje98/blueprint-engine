@@ -85,6 +85,7 @@ async def chat_endpoint(request: ChatRequest):
             "workspace_id": request.workspace_id,
             "assistant_reply": "",
             "discovery_questions": [],
+            "workspace_title": "",
             "extracted_entities": [],
             "extracted_events": [],
             "extracted_preferences": [],
@@ -92,12 +93,25 @@ async def chat_endpoint(request: ChatRequest):
         }
         
         final_state = await blueprint_graph.ainvoke(initial_state)
+
+        raw_title = (final_state.get("workspace_title") or "").strip()
+        final_title = raw_title
+        if raw_title:
+         existing = await GraphService.list_all_workspaces()
+         existing_labels = {w["label"] for w in existing if w["id"] != request.workspace_id}
+         counter = 2
+         while final_title in existing_labels:
+             final_title = f"{raw_title} ({counter})"
+             counter += 1
+         await GraphService.upsert_workspace_meta(request.workspace_id, final_title)
+
         
         return {
             "status": "success",
             "intent": final_state.get("current_intent"),
             "assistant_reply": final_state.get("assistant_reply"),
             "discovery_questions": final_state.get("discovery_questions"),
+            "workspace_title": final_title,
             "checklist_items": final_state.get("extracted_events"),
             "extracted_preferences": final_state.get("extracted_preferences"),
             "audit_report": final_state.get("audit_report")
@@ -210,6 +224,13 @@ async def sync_local_files_via_mcp(workspace_id: str):
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/workspaces")
+async def get_workspaces():
+    """Lists all persisted workspaces and their friendly LLM-generated labels from Neo4j."""
+    workspaces = await GraphService.list_all_workspaces()
+    return {"workspaces": workspaces}
+
 
 if __name__ == "__main__":
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)

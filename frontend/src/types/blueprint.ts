@@ -24,6 +24,7 @@ export interface ChecklistItem {
   export interface ChatResponse {
     status: string;
     intent: 'DISCOVERY_FAQ' | 'GENERATE_CHECKLIST' | 'CREATE_EVENT' | 'SEARCH_PREFERENCE' | 'UNKNOWN' | string;
+    workspace_title?: string;
     assistant_reply: string;
     discovery_questions: string[];
     checklist_items: ChecklistItem[];
@@ -60,4 +61,11 @@ export interface ChecklistItem {
     files_scanned?: string[];
     auto_completed: McpAutoCompletedItem[];
   }
+
+  // 6. Separates the technical Neo4j/Valkey workspace_id from the friendly UI title
+  export interface WorkspaceMeta {
+    id: string;
+    label: string;
+  }
+  
   

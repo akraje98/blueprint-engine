@@ -3,6 +3,7 @@ import type {
     ChecklistItem,
     McpSyncResponse,
     WorkspacePlanResponse,
+    WorkspaceMeta,
   } from '../types/blueprint';
   
   const API_BASE_URL = 'http://localhost:8000';
@@ -73,5 +74,11 @@ import type {
       }
       return res.json();
     },
-  };
-  
+
+    async getWorkspaces(): Promise<WorkspaceMeta[]> {
+        const res = await fetch(`${API_BASE_URL}/workspaces`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        return data.workspaces || [];
+    }
+};

@@ -5,11 +5,12 @@ import {
   FolderSync,
   Sparkles,
 } from 'lucide-react';
+import type { WorkspaceMeta } from '../types/blueprint';
 
 interface NavbarProps {
-  workspaces: string[];
-  activeWorkspace: string;
-  onSelectWorkspace: (ws: string) => void;
+  workspaces: WorkspaceMeta[];
+  activeWorkspaceId: string;
+  onSelectWorkspace: (wsId: string) => void;
   onNewWorkspace: () => void;
   isBackendOnline: boolean;
   onOpenDrawer: () => void;
@@ -18,7 +19,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({
   workspaces,
-  activeWorkspace,
+  activeWorkspaceId,
   onSelectWorkspace,
   onNewWorkspace,
   isBackendOnline,
@@ -42,15 +43,15 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           <div className="h-5 w-px bg-slate-200" />
 
-          {/* Dropdown listing saved workspaces */}
+          {/* Dropdown showing human-friendly labels while passing technical ws.id */}
           <select
-            value={activeWorkspace}
+            value={activeWorkspaceId}
             onChange={(e) => onSelectWorkspace(e.target.value)}
             className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:border-indigo-300 focus:border-indigo-500 focus:outline-none"
           >
             {workspaces.map((ws) => (
-              <option key={ws} value={ws}>
-                {ws}
+              <option key={ws.id} value={ws.id}>
+                {ws.label}
               </option>
             ))}
           </select>
@@ -66,7 +67,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Right: System Health Pills + MCP Drawer Trigger */}
         <div className="flex items-center gap-2.5">
-          {/* Live Health Indicators for Neo4j, Valkey, and MCP */}
           <div className="hidden items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 px-3 py-1 text-xs font-medium text-slate-600 md:flex">
             <span className="flex items-center gap-1.5">
               <span
@@ -96,7 +96,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             </span>
           </div>
 
-          {/* Button to open the Slide-Over MCP & Valkey Memory Drawer */}
           <button
             onClick={onOpenDrawer}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 shadow-xs transition hover:border-indigo-300 hover:text-indigo-700"

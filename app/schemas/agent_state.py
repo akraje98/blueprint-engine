@@ -12,6 +12,7 @@ class BlueprintAgentState(TypedDict):
     # Internal routing tracking flags
     current_intent: str  # e.g., "DISCOVERY_FAQ", "GENERATE_CHECKLIST", "CREATE_EVENT", "UNKNOWN"
     workspace_id: str
+    workspace_title: str
     
     # Discovery FAQs & conversational reply to show in the chat box
     assistant_reply: str
