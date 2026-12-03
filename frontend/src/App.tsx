@@ -1,11 +1,19 @@
 import { useState, useEffect, useCallback } from 'react';
 import { blueprintService } from './services/blueprintService';
-import type { WorkspacePlanResponse, WorkspaceMeta, ChecklistItem } from './types/blueprint';
+import type {
+  WorkspacePlanResponse,
+  WorkspaceMeta,
+  ChecklistItem,
+  AuditReport,
+} from './types/blueprint';
 import { Navbar } from './components/Navbar';
 import { OnboardingHero } from './components/OnboardingHero';
 import { BudgetHeader, type DayTab } from './components/BudgetHeader';
 import { DailyStatusBanner } from './components/DailyStatusBanner';
 import { TimelineCard } from './components/TimelineCard';
+import { DependencyGraphView } from './components/DependencyGraphView';
+import { FloatingCommandDock } from './components/FloatingCommandDock';
+import { MemoryMcpDrawer } from './components/MemoryMcpDrawer';
 
 export function App() {
   const [workspaces, setWorkspaces] = useState<WorkspaceMeta[]>([
@@ -20,6 +28,8 @@ export function App() {
 
   const [assistantReply, setAssistantReply] = useState<string>('');
   const [discoveryQuestions, setDiscoveryQuestions] = useState<string[]>([]);
+  const [auditReport, setAuditReport] = useState<AuditReport | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState<boolean>(false);
 
   const activeWorkspaceObj = workspaces.find((w) => w.id === activeWorkspaceId) || {
     id: activeWorkspaceId,
@@ -64,6 +74,7 @@ export function App() {
     setPlan(null);
     setAssistantReply('');
     setDiscoveryQuestions([]);
+    setAuditReport(null);
     setActiveView('ALL');
     setActiveWorkspaceId(newId);
   };
@@ -73,6 +84,7 @@ export function App() {
     try {
       const res = await blueprintService.sendChat(message, activeWorkspaceId);
       setAssistantReply(res.assistant_reply || '');
+      setAuditReport(res.audit_report || null);
 
       const cleanTitle =
         res.workspace_title?.trim() ||
@@ -96,11 +108,18 @@ export function App() {
     }
   };
 
-  // Updates checkbox status + actual INR cost in Neo4j and refreshes totals
   const handleToggleComplete = async (item: ChecklistItem, actualCost?: number) => {
     const nextStatus = item.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
     await blueprintService.updateChecklistItem(item.event_id, nextStatus, actualCost);
     await loadWorkspaceData(activeWorkspaceId);
+  };
+
+  const handleSyncMcpFiles = async () => {
+    const res = await blueprintService.syncLocalFiles(activeWorkspaceId);
+    if (res.auto_completed && res.auto_completed.length > 0) {
+      await loadWorkspaceData(activeWorkspaceId);
+    }
+    return res;
   };
 
   const items =
@@ -120,7 +139,6 @@ export function App() {
     return { dateKey, label, dayNumber: idx + 1 };
   });
 
-  // Real-clock check: locks any item whose end_time is already in the past
   const now = new Date();
   const isItemReadOnly = (item: ChecklistItem) => {
     if (!item.end_time) return false;
@@ -129,24 +147,26 @@ export function App() {
   };
 
   const visibleDays =
-    activeView === 'ALL' || activeView === 'MAP'
+    activeView === 'ALL'
       ? dayTabs
       : dayTabs.filter((t) => t.dateKey === activeView);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-slate-50 pb-28 text-slate-900">
       <Navbar
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         onSelectWorkspace={(wsId) => {
           setPlan(null);
           setDiscoveryQuestions([]);
+          setAuditReport(null);
+          setAssistantReply('');
           setActiveView('ALL');
           setActiveWorkspaceId(wsId);
         }}
         onNewWorkspace={handleNewWorkspace}
         isBackendOnline={isBackendOnline}
-        onOpenDrawer={() => alert('MCP & Memory Drawer coming in Feature Slice 3!')}
+        onOpenDrawer={() => setIsDrawerOpen(true)}
         preferencesCount={plan?.preferences?.length || 0}
       />
 
@@ -177,54 +197,77 @@ export function App() {
               }
             />
 
-            {/* Day-by-Day Chronological Itinerary & Checklist Cards */}
-            <div className="space-y-8">
-              {visibleDays.map((day) => {
-                const dayItems = items
-                  .filter((it) => (it.start_time || '').startsWith(day.dateKey))
-                  .sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
+            {activeView === 'MAP' ? (
+              <DependencyGraphView items={items} />
+            ) : (
+              <div className="space-y-8">
+                {visibleDays.map((day) => {
+                  const dayItems = items
+                    .filter((it) => (it.start_time || '').startsWith(day.dateKey))
+                    .sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
 
-                return (
-                  <section key={day.dateKey}>
-                    <div className="mb-3 flex items-center gap-3">
-                      <span className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white">
-                        DAY {day.dayNumber}
-                      </span>
-                      <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">
-                        {new Date(day.dateKey + 'T00:00:00').toLocaleDateString('en-IN', {
-                          weekday: 'long',
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })}
-                      </h2>
-                      <div className="h-px flex-1 bg-slate-200" />
-                    </div>
+                  return (
+                    <section key={day.dateKey}>
+                      <div className="mb-3 flex items-center gap-3">
+                        <span className="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-bold text-white">
+                          DAY {day.dayNumber}
+                        </span>
+                        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-600">
+                          {new Date(day.dateKey + 'T00:00:00').toLocaleDateString('en-IN', {
+                            weekday: 'long',
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </h2>
+                        <div className="h-px flex-1 bg-slate-200" />
+                      </div>
 
-                    <DailyStatusBanner
-                      dateKey={day.dateKey}
-                      dayNumber={day.dayNumber}
-                      allItems={items}
-                      onQuickCheck={(stay) => handleToggleComplete(stay, stay.estimated_cost)}
-                    />
+                      <DailyStatusBanner
+                        dateKey={day.dateKey}
+                        dayNumber={day.dayNumber}
+                        allItems={items}
+                        onQuickCheck={(stay) => handleToggleComplete(stay, stay.estimated_cost)}
+                      />
 
-                    <div className="space-y-3">
-                      {dayItems.map((item) => (
-                        <TimelineCard
-                          key={item.event_id}
-                          item={item}
-                          isReadOnly={isItemReadOnly(item)}
-                          onToggleComplete={handleToggleComplete}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
+                      <div className="space-y-3">
+                        {dayItems.map((item) => (
+                          <TimelineCard
+                            key={item.event_id}
+                            item={item}
+                            isReadOnly={isItemReadOnly(item)}
+                            onToggleComplete={handleToggleComplete}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>
+
+      {/* Bottom Floating AI Command Dock (Shown whenever an active itinerary exists) */}
+      {items.length > 0 && (
+        <FloatingCommandDock
+          onSendMessage={handleSendChat}
+          isLoading={isLoading}
+          assistantReply={assistantReply}
+          discoveryQuestions={discoveryQuestions}
+          auditReport={auditReport}
+        />
+      )}
+
+      {/* Slide-Over MCP Receipt Sync & Valkey Memory Drawer */}
+      <MemoryMcpDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        workspaceLabel={activeWorkspaceObj.label}
+        preferences={plan?.preferences || []}
+        onSyncMcpFiles={handleSyncMcpFiles}
+      />
     </div>
   );
 }
